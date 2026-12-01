@@ -717,6 +717,13 @@ $('#eChk').onclick = () => {
   const rs = eList.querySelectorAll('.erow'); const last = rs[rs.length - 1]; if (last) focusRow(last, last.querySelector('textarea').value.length);
 };
 $('#eTags').oninput = syncEditBtns; $('#eUrl').oninput = syncEditBtns; $('#eTitle').oninput = syncEditBtns; $('#eText').oninput = () => { fit($('#eText')); syncEditBtns(); };
+$('#fEdit').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.shiftKey || e.altKey) return;
+  const t = e.target, mod = e.ctrlKey || e.metaKey;
+  if (t.tagName === 'TEXTAREA' && (t.closest('#eList') || matchMedia('(pointer: coarse)').matches) && !mod) return;
+  if (t.tagName !== 'TEXTAREA' && t.tagName !== 'INPUT') return;
+  e.preventDefault(); e.stopPropagation(); $('#dlgEdit').close('save');
+}, true);
 $('#ePin').onclick = () => { editing.pinned = !editing.pinned; syncEditBtns(); };
 $('#eArc').onclick = () => { editing.archived = !editing.archived; syncEditBtns(); };
 $('#eSec').onclick = async () => { if (!editing.secret && !(await unlock())) return; editing.secret = !editing.secret; syncEditBtns(); };
