@@ -779,7 +779,13 @@ cin.addEventListener('keydown', (e) => {
 $('#composer').onsubmit = async (e) => {
   e.preventDefault();
   const raw = cin.value.trim(); if (!raw) return;
-  const r = await addClip(parseInput(raw), ui.secretNew);
+  const v = parseInput(raw);
+  // 複数行のメモは1行目をタイトル、2行目以降を本文にする（1行だけなら本文のみ）
+  const nl = v.text.indexOf('\n');
+  if (!v.url && !v.title && nl > 0 && !CB_RE.test(v.text.slice(0, nl))) {
+    v.title = v.text.slice(0, nl).trim(); v.text = v.text.slice(nl + 1).replace(/^\s*\n/, ''); v.kind = kindOf(v);
+  }
+  const r = await addClip(v, ui.secretNew);
   if (r) { cin.value = ''; grow(); if (ui.secretNew) { ui.secretNew = false; syncSecretNew(); } updateLockBtn(); }
 };
 function syncSecretNew() { const b = $('#btnSecretNew'); b.setAttribute('aria-pressed', ui.secretNew); setIcon(b, ui.secretNew ? 'lock' : 'unlock'); b.classList.toggle('secret-on', ui.secretNew); }
