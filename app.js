@@ -465,10 +465,10 @@ function openColorMenu(x, y, cur, pick) {
   m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
   ctxDone = pick;
 }
-function closeCtx() { $('#ctx').hidden = true; ctxDone = null; }
+function closeCtx() { const m = $('#ctx'); m.hidden = true; m.classList.remove('tp'); ctxDone = null; }
 addEventListener('pointerdown', (e) => { if (!$('#ctx').hidden && !e.target.closest('#ctx')) closeCtx(); }, true);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#ctx').hidden) { e.stopPropagation(); closeCtx(); } }, true);
-addEventListener('scroll', closeCtx, true); addEventListener('blur', closeCtx);
+addEventListener('scroll', (e) => { if (!$('#ctx').contains(e.target) && !$('#ctx').contains(document.activeElement)) closeCtx(); }, true); addEventListener('blur', closeCtx);
 async function setColor(list, c) {
   for (const it of list) { const v = view(it); if (v) await upsert({ ...it, color: c }, { title: v.title, text: v.text, url: v.url, tags: v.tags, kind: v.kind }); }
   render();
@@ -567,7 +567,7 @@ function syncSelBar() {
   const tr = ui.view === 'trash';
   setIcon($('#selArc'), tr ? 'restore' : 'archive'); $('#selArc').title = tr ? '元に戻す' : ui.view === 'archive' ? 'アーカイブから戻す' : 'アーカイブ';
   $('#selDel').title = tr ? '完全に削除' : '削除';
-  for (const id of ['#selPin', '#selColor', '#selRead']) $(id).hidden = tr;
+  for (const id of ['#selPin', '#selTag', '#selColor', '#selRead']) $(id).hidden = tr;
   if (on && !tr) { const r = selItems().filter((x) => view(x)?.kind === 'link'); const allRead = r.length && r.every((x) => x.readAt); $('#selRead').hidden = !r.length; $('#selRead').title = allRead ? '未読に戻す' : '既読にする'; }
 }
 const selItems = () => items.filter((x) => sel.has(x.id) && !x.deleted);
@@ -577,6 +577,7 @@ $('#selPin').onclick = () => bulk({ pinned: !selItems().every((x) => x.pinned) }
 $('#selArc').onclick = () => { if (ui.view === 'trash') { for (const x of selItems()) restore(x.id); sel.clear(); render(); return; } bulk({ archived: ui.view !== 'archive' }); };
 $('#selRead').onclick = () => { const r = selItems().filter((x) => view(x)?.kind === 'link'); const allRead = r.every((x) => x.readAt); sel.clear(); (async () => { for (const x of r) { const v = view(x); await upsert({ ...x, readAt: allRead ? 0 : x.readAt || Date.now() }, { title: v.title, text: v.text, url: v.url, tags: v.tags, kind: v.kind }); } render(); })(); };
 $('#selColor').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); const l = selItems(); openColorMenu(r.left, r.bottom + 4, null, async (c) => { await setColor(l, c); }); };
+$('#selTag').onclick = (e) => { const r = e.currentTarget.getBoundingClientRect(); openTagPicker(r.left, r.bottom + 4, selItems()); };
 $('#selCopy').onclick = () => { const l = selItems().map((it) => ({ it, v: view(it) })).filter((x) => x.v); copyText(listMd(l)); };
 $('#selDel').onclick = () => {
   if (ui.view === 'trash') { const l = selItems(); if (!confirm(`${l.length}件を完全に削除しますか？`)) return; for (const x of l) remove(x.id, true); sel.clear(); render(); return; }
@@ -1210,6 +1211,54 @@ async function deleteTag(t) {
   render(); toast(`${c}件からタグを外しました`);
 }
 
+/* ---------- bulk tag picker ---------- */
+const normTag = (s) => s.trim().replace(/^#+/, '').replace(/\s+/g, '_');
+async function openTagPicker(x, y, list) {
+  if (hasVault() && !vaultKey && list.some((it) => it.secret && !view(it))) await unlock();
+  const ids = new Set(list.map((it) => it.id));
+  const cur = () => items.filter((it) => ids.has(it.id) && !it.deleted && view(it));
+  if (!cur().length) return;
+  const cnt = new Map();
+  for (const it of items) { if (!alive(it)) continue; for (const t of view(it)?.tags || []) cnt.set(t, (cnt.get(t) || 0) + 1); }
+  const all = [...cnt.keys()].sort((a, b) => cnt.get(b) - cnt.get(a) || a.localeCompare(b, 'ja'));
+  closeCtx();
+  const m = $('#ctx'); m.textContent = ''; m.classList.add('tp');
+  const inp = document.createElement('input'); inp.placeholder = 'タグを検索・作成'; inp.spellcheck = false; inp.autocomplete = 'off';
+  const box = document.createElement('div'); box.className = 'tpl';
+  m.append(inp, box);
+  const apply = async (t, add) => {
+    for (const it of cur()) {
+      const v = view(it), tags = v.tags || [];
+      if (add === tags.includes(t)) continue;
+      await upsert(it, { title: v.title, text: v.text, url: v.url, tags: add ? [...tags, t] : tags.filter((z) => z !== t), kind: v.kind });
+    }
+    if (add && !all.includes(t)) all.unshift(t);
+    render(); draw();
+  };
+  const chip = (t, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'tag ' + cls; b.textContent = '#' + t; b.onclick = (e) => { e.stopPropagation(); fn(); }; if (tagc.map[t]) b.dataset.tc = tagc.map[t]; box.append(b); return b; };
+  function draw() {
+    box.textContent = '';
+    const q = normTag(inp.value), ql = q.toLowerCase(), l = cur();
+    if (q && !all.includes(q)) chip(q, 'new', () => { inp.value = ''; apply(q, true); }).title = '新しいタグを作成して付ける';
+    for (const t of all) {
+      if (ql && !t.toLowerCase().includes(ql)) continue;
+      const n = l.filter((it) => (view(it).tags || []).includes(t)).length;
+      chip(t, n === l.length ? 'on' : n ? 'mix' : '', () => apply(t, n !== l.length)).title = n === l.length ? '外す' : '付ける';
+    }
+  }
+  inp.oninput = draw;
+  inp.onkeydown = (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') { e.preventDefault(); const q = normTag(inp.value); if (!q) return; const hit = all.includes(q) ? q : all.find((t) => t.toLowerCase().includes(q.toLowerCase())) || q; inp.value = ''; apply(hit, true); }
+  };
+  draw();
+  m.hidden = false;
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  if (!matchMedia('(pointer: coarse)').matches) inp.focus();
+}
+
 /* ---------- keyboard ---------- */
 const editableEl = (t) => t?.closest?.('input,textarea,select,[contenteditable]');
 const curCard = () => document.activeElement?.closest?.('#list .card');
@@ -1250,6 +1299,7 @@ document.addEventListener('keydown', (e) => {
   switch (e.key) {
     case 'Enter': if (e.target === cur) { e.preventDefault(); cur.click(); } return;
     case 'x': e.preventDefault(); toggleSel(it.id); return;
+    case 't': if (!it.trashed) { e.preventDefault(); const r = cur.getBoundingClientRect(); openTagPicker(r.left, r.top + 8, sel.has(it.id) ? selItems() : [it]); } return;
     case 'o': e.preventDefault(); if (v) openLink(it, v); return;
     case 'p': if (!it.trashed && v) { e.preventDefault(); focusNext = it.id; patch(it, { pinned: !it.pinned }); } return;
     case 'u': if (!it.trashed && v?.kind === 'link') { e.preventDefault(); focusNext = it.id; patch(it, { readAt: it.readAt ? 0 : Date.now() }); } return;
