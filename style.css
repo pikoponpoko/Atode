@@ -397,3 +397,12 @@ body.dropping .cbox{border-color:var(--accent);outline:3px solid var(--accent-so
 body.trash-view .fab,body:has(.selbar:not([hidden])) .fab{display:none}
 @media (pointer:coarse){body:has(input:focus,textarea:focus) .fab{display:none}}
 @media (max-width:600px){.toast{bottom:calc(76px + env(safe-area-inset-bottom))}}
+
+/* bulk tag picker */
+.ctx.tp{flex-direction:column;flex-wrap:nowrap;gap:6px;width:min(280px,calc(100vw - 12px));max-width:none}
+.tp input{height:30px;padding:0 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--text);outline:0}
+.tp input:focus{border-color:var(--accent)}
+.tp .tpl{display:flex;flex-wrap:wrap;gap:4px;max-height:min(220px,50vh);overflow-y:auto}
+.tp .tpl:empty{display:none}
+.tp .tag.mix{background:var(--accent-soft);color:var(--text)}
+.tp .tag.new{border:1px dashed var(--accent);background:none;color:var(--accent)}
