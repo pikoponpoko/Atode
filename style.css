@@ -113,7 +113,7 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .card{--chip:var(--surface);position:relative;margin-bottom:10px;padding:12px 14px 36px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;transition:border-color .12s}
 .card:hover{border-color:var(--sub)}
 .card h4{font-size:calc(14px*var(--fz));font-weight:600;line-height:1.5;letter-spacing:.02em;margin-bottom:5px;padding-right:22px;text-wrap:pretty}
-.card p,.cbr span,.dlg textarea,.cbox textarea{font-feature-settings:normal;letter-spacing:.04em;text-spacing-trim:space-first;hanging-punctuation:allow-end}
+.card p,.cbr span,.blr span,.dlg textarea,.cbox textarea{font-feature-settings:normal;letter-spacing:.04em;text-spacing-trim:space-first;hanging-punctuation:allow-end}
 .card p{white-space:pre-wrap;line-height:1.75;text-wrap:pretty;display:-webkit-box;-webkit-line-clamp:12;-webkit-box-orient:vertical;overflow:hidden}
 .card.word p:only-child,.card.word h4 + p{font-size:calc(15px*var(--fz));font-weight:500;line-height:1.55;font-feature-settings:"palt" 1;letter-spacing:.02em}
 .card h4 + p{color:var(--sub)}
@@ -237,6 +237,9 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 .cbr .cb:hover{border-color:var(--accent)}
 .cbr.on .cb{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 .cbr.on span{color:var(--faint);text-decoration:line-through}
+.blr{display:flex;align-items:flex-start;gap:8px;padding:1px 0;line-height:1.6}
+.blr .dot{flex:none;width:5px;height:5px;margin:.66em 5.5px 0;border-radius:50%;background:currentColor}
+.blr span{min-width:0;overflow-wrap:anywhere}
 .elist{display:flex;flex-direction:column;padding:4px 10px;border:1px solid var(--line);border-radius:8px}
 .elist:focus-within{border-color:var(--accent)}
 .erow{display:flex;align-items:flex-start;gap:8px}
@@ -384,25 +387,6 @@ body.dropping .cbox{border-color:var(--accent);outline:3px solid var(--accent-so
 .rrow:disabled{cursor:default;color:var(--faint)}
 .rrow:disabled:hover{background:none}
 
-/* pinned: collapsible header + compact chips */
-.ghb{display:flex;align-items:center;gap:6px;border:0;background:none;cursor:pointer;font-family:inherit}
-.ghb:hover{color:var(--text)}
-.ghb .ghn{font-weight:500;font-variant-numeric:tabular-nums}
-.ghb svg{width:12px;height:12px;transition:transform .15s}
-.ghb.open svg{transform:rotate(90deg)}
-.pins{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
-.pins .card.rc{flex:0 1 auto;max-width:240px;min-height:0;height:30px;gap:6px;padding:0 10px 0 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
-.pins .card.rc[data-color]{background:var(--cc);border-color:var(--cc)}
-.pins .card.rc:hover{background:var(--surface)}
-.pins .card.rc[data-color]:hover{border-color:color-mix(in srgb,var(--text) 15%,var(--cc));background:var(--cc)}
-.pins .card.rc:focus-visible{outline-offset:1px;border-radius:8px}
-.pins .card.rc.sel{background:var(--accent-soft);border-color:var(--accent)}
-.pins .rc .rk{width:16px;height:16px}
-.pins .rc .rk svg{width:14px;height:14px}
-.pins .rc .rk img{width:14px;height:14px}
-.pins .rc .rt span,.pins .rc .tgs,.pins .rc time,.pins .rc .acts,.pins .rc:hover time{display:none!important}
-.pins .rc .rt{gap:0}
-.selecting .pins .rc .ck{display:flex}
 
 
 /* fab */

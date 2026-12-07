@@ -18,7 +18,7 @@ let items = load(LS.items, []);
 let meta = load(LS.meta, {});
 let vaultKey = null;
 const plain = new Map(); // 鍵付きクリップの復号結果（メモリ内のみ）
-const ui = { kind: '', tag: '', q: '', view: '', unread: false, secretNew: false, sort: load(LS.sort, 'new'), rows: load('atode.rows', false), pinOpen: load('atode.pinOpen', false) };
+const ui = { kind: '', tag: '', q: '', view: '', unread: false, secretNew: false, sort: load(LS.sort, 'new'), rows: load('atode.rows', false) };
 const COLORS = [['', 'なし'], ['gray', 'グレー'], ['green', '緑'], ['blue', '青'], ['purple', '紫'], ['red', '赤']];
 let tagc = load(LS.tagc, { at: 0, map: {} });
 const cardColor = (it, v) => it.color || (v?.tags || []).map((t) => tagc.map[t]).find(Boolean) || '';
@@ -300,17 +300,8 @@ function renderList() {
     if (ui.rows) { const r = document.createElement('div'); r.className = 'rows'; for (const { it, v } of arr) r.append(rowCard(it, v)); box.append(r); }
     else box.append(masonry(arr.map(({ it, v }) => card(it, v)), box));
   };
-  if (pinned.length) {
-    const h = document.createElement('button'); h.type = 'button'; h.className = 'gh ghb' + (ui.pinOpen ? ' open' : '');
-    h.title = ui.pinOpen ? 'たたむ' : '展開'; h.setAttribute('aria-expanded', ui.pinOpen);
-    const n = document.createElement('span'); n.className = 'ghn'; n.textContent = pinned.length;
-    h.append('ピン留め', n, svg('chev'));
-    h.onclick = () => { ui.pinOpen = !ui.pinOpen; save('atode.pinOpen', ui.pinOpen); render(); };
-    box.append(h);
-    if (ui.pinOpen) section('', pinned);
-    else { const r = document.createElement('div'); r.className = 'pins'; for (const { it, v } of pinned) r.append(rowCard(it, v)); box.append(r); }
-  }
-  section(pinned.length ? 'その他' : '', rest);
+  // ピン留めは先頭に通常カードで置き、他のメモは同じグリッドで周りに詰める
+  section('', pinned.concat(rest));
   section('アーカイブ', arc);
 }
 // 左上から横方向に作成日順で並べ、各カードは一番短い列へ置く
@@ -338,6 +329,8 @@ let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(
 
 /* ---------- checklist ---------- */
 const CB_RE = /^(\s*)[-*]\s\[( |x|X)\]\s?(.*)$/;
+const BL_RE = /^(\s*)[-*•]\s+(?!\[[ xX]\](?:\s|$))(.*)$/;
+const BL_PRE = /^(\s*)[-*•]\s+(?!\[[ xX]\](?:\s|$))/;
 /* 本文中のURL。末尾の句読点・閉じ括弧はURLに含めない */
 const TXT_URL_RE = /https?:\/\/[^\s<>"'`「」『』（）【】、。，．]+/g;
 const trimUrl = (u) => {
@@ -371,11 +364,18 @@ function checkOrder(lines) {
 const sortChecks = (lines) => checkOrder(lines).map((k) => lines[k]);
 function bodyEl(it, v) {
   const lines = sortChecks(v.text.split('\n'));
-  if (!lines.some((l) => CB_RE.test(l))) return linkText(document.createElement('p'), v.text);
+  if (!lines.some((l) => CB_RE.test(l) || BL_RE.test(l))) return linkText(document.createElement('p'), v.text);
   const body = document.createElement('div'); body.className = 'body';
   let buf = [];
   const flush = () => { if (!buf.length) return; body.append(linkText(document.createElement('p'), buf.join('\n'))); buf = []; };
   lines.forEach((l, i) => {
+    const bm = !CB_RE.test(l) && l.match(BL_RE);
+    if (bm) {
+      flush();
+      const row = document.createElement('div'); row.className = 'blr'; row.style.paddingLeft = Math.min(bm[1].length, 8) * 6 + 'px';
+      const d = document.createElement('i'); d.className = 'dot';
+      row.append(d, linkText(document.createElement('span'), bm[2])); body.append(row); return;
+    }
     const m = l.match(CB_RE); if (!m) { buf.push(l); return; }
     flush();
     const on = m[2] !== ' ';
@@ -655,6 +655,7 @@ function setListMode(on) {
   listMode = on; $('#eText').hidden = on; eList.hidden = !on;
   $('#eChk').setAttribute('aria-pressed', on);
   if (on) buildList();
+  syncBul();
 }
 function buildList() {
   eList.textContent = '';
@@ -666,7 +667,31 @@ function buildList() {
   eList.append(add);
   requestAnimationFrame(() => eList.querySelectorAll('textarea').forEach(fit));
 }
-function fit(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+/* 高さを測り直す間にダイアログのスクロール位置が飛ばないよう保ち、カーソル行を見える位置に入れる */
+function fit(t) {
+  const sc = t.closest('dialog'), top = sc?.scrollTop;
+  t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px';
+  if (sc) { sc.scrollTop = top; if (document.activeElement === t) keepCaret(t, sc); }
+}
+const mirror = document.createElement('div');
+function caretTop(t, pos) {
+  const cs = getComputedStyle(t);
+  for (const k of ['boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'fontFamily', 'fontSize', 'fontWeight', 'fontFeatureSettings', 'letterSpacing', 'lineHeight', 'textIndent', 'tabSize', 'wordBreak', 'overflowWrap', 'textSpacingTrim']) mirror.style[k] = cs[k];
+  Object.assign(mirror.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', whiteSpace: 'pre-wrap', borderStyle: 'solid', height: 'auto' });
+  mirror.textContent = t.value.slice(0, pos);
+  const m = document.createElement('span'); m.textContent = '\u200b'; mirror.append(m);
+  document.body.append(mirror);
+  const y = m.offsetTop, h = m.offsetHeight; mirror.remove();
+  return [y, h];
+}
+function keepCaret(t, sc) {
+  const [y, h] = caretTop(t, t.selectionEnd);
+  const tr = t.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+  const vv = window.visualViewport, vb = vv ? vv.offsetTop + vv.height : innerHeight;
+  const bottom = Math.min(sr.bottom, vb) - 16, topEdge = Math.max(sr.top, vv ? vv.offsetTop : 0) + 16;
+  const cy = tr.top + y;
+  if (cy + h > bottom) sc.scrollTop += cy + h - bottom; else if (cy < topEdge) sc.scrollTop -= topEdge - cy;
+}
 function erow(text, cb, on = false, ind = '') {
   const r = document.createElement('div'); r.className = 'erow' + (cb ? '' : ' plain') + (on ? ' on' : ''); r.dataset.ind = ind;
   if (cb) r.style.paddingLeft = Math.min(ind.length, 8) * 6 + 'px';
@@ -690,8 +715,26 @@ function erow(text, cb, on = false, ind = '') {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      const a = t.selectionStart, tail = t.value.slice(t.selectionEnd); t.value = t.value.slice(0, a); fit(t);
-      const n = erow(tail, cb, false, r.dataset.ind); r.after(n); focusRow(n, 0); serializeList();
+      const a = t.selectionStart, tail = t.value.slice(t.selectionEnd);
+      const pre = !cb && (t.value.match(BL_PRE) || [''])[0];
+      if (pre && t.value === pre && !tail) { t.value = ''; fit(t); serializeList(); return; }
+      t.value = t.value.slice(0, a); fit(t);
+      const n = erow((pre || '') + tail, cb, false, r.dataset.ind); r.after(n); focusRow(n, (pre || '').length); serializeList();
+    } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      const up = e.key === 'ArrowUp', pos = t.selectionStart;
+      if (pos !== t.selectionEnd) return;
+      const [y] = caretTop(t, pos), [edge] = caretTop(t, up ? 0 : t.value.length);
+      if (up ? y > edge : y < edge) return;
+      const sib = up ? r.previousElementSibling : r.nextElementSibling;
+      if (!sib?.classList.contains('erow')) return;
+      e.preventDefault();
+      const st = sib.querySelector('textarea'), n = st.value.length;
+      const wraps = up && caretTop(st, n)[0] > caretTop(st, 0)[0];
+      focusRow(sib, wraps ? n : Math.min(pos, n));
+    } else if (e.key === 'Delete' && t.selectionStart === t.value.length && t.selectionEnd === t.value.length) {
+      const nx = r.nextElementSibling; if (!nx?.classList.contains('erow')) return;
+      e.preventDefault();
+      const at = t.value.length; t.value += nx.querySelector('textarea').value; nx.remove(); fit(t); t.setSelectionRange(at, at); serializeList();
     } else if (e.key === 'Backspace' && t.selectionStart === 0 && t.selectionEnd === 0) {
       const prev = r.previousElementSibling; if (!prev) return;
       e.preventDefault();
@@ -701,7 +744,7 @@ function erow(text, cb, on = false, ind = '') {
   r.append(t);
   return r;
 }
-function focusRow(r, at) { const t = r.querySelector('textarea'); t.focus(); t.setSelectionRange(at, at); }
+function focusRow(r, at) { const t = r.querySelector('textarea'); t.focus({ preventScroll: true }); t.setSelectionRange(at, at); const d = t.closest('dialog'); if (d) keepCaret(t, d); }
 function serializeList() {
   $('#eText').value = [...eList.querySelectorAll('.erow')].map((r) => {
     const t = r.querySelector('textarea').value;
@@ -713,15 +756,47 @@ $('#eChk').onclick = () => {
   const ta = $('#eText');
   if (listMode) { ta.value = ta.value.split('\n').map((l) => { const m = l.match(CB_RE); return m ? m[1] + m[3] : l; }).join('\n'); setListMode(false); fit(ta); ta.focus(); return; }
   const lines = ta.value.replace(/\s+$/, '').split('\n');
-  ta.value = lines.map((l) => (CB_RE.test(l) ? l : l.trim() || lines.length === 1 ? '- [ ] ' + l.trim() : l)).join('\n');
+  ta.value = lines.map((l) => (CB_RE.test(l) ? l : l.trim() || lines.length === 1 ? (l.match(/^\s*/)[0]) + '- [ ] ' + l.trim().replace(BL_PRE, '') : l)).join('\n');
   setListMode(true);
   const rs = eList.querySelectorAll('.erow'); const last = rs[rs.length - 1]; if (last) focusRow(last, last.querySelector('textarea').value.length);
 };
-$('#eTags').oninput = syncEditBtns; $('#eUrl').oninput = syncEditBtns; $('#eTitle').oninput = syncEditBtns; $('#eText').oninput = () => { fit($('#eText')); syncEditBtns(); };
+/* 箇条書き: 本文の選択行（なければカーソル行）に「- 」を付け外しする。チェックリスト中なら箇条書きに変える */
+function insertText(t, str, a = t.selectionStart, b = t.selectionEnd) {
+  t.focus({ preventScroll: true }); t.setSelectionRange(a, b);
+  if (!str && a !== b ? !document.execCommand('delete') : !document.execCommand('insertText', false, str)) { t.setRangeText(str, a, b, 'end'); t.dispatchEvent(new Event('input')); }
+  t.setSelectionRange(a + str.length, a + str.length);
+}
+$('#eBul').onclick = () => {
+  const ta = $('#eText');
+  if (listMode) {
+    ta.value = ta.value.split('\n').map((l) => { const m = l.match(CB_RE); return m ? `${m[1]}- ${m[3]}` : l; }).join('\n');
+    setListMode(false); fit(ta); ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); syncBul(); return;
+  }
+  const v = ta.value, a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+  let b = v.indexOf('\n', Math.max(ta.selectionEnd - (ta.selectionEnd > ta.selectionStart && v[ta.selectionEnd - 1] === '\n' ? 1 : 0), a)); if (b < 0) b = v.length;
+  const lines = v.slice(a, b).split('\n'), body = lines.filter((l) => l.trim());
+  const off = body.length && body.every((l) => BL_PRE.test(l));
+  const out = lines.map((l) => (off ? l.replace(BL_PRE, '$1') : !l.trim() && lines.length > 1 ? l : BL_PRE.test(l) ? l : l.replace(/^(\s*)/, '$1- '))).join('\n');
+  insertText(ta, out, a, b);
+  if (lines.length === 1) { const p = a + out.length; ta.setSelectionRange(p, p); } else ta.setSelectionRange(a, a + out.length);
+  syncBul();
+};
+function syncBul() { $('#eBul').setAttribute('aria-pressed', !listMode && $('#eText').value.split('\n').some((l) => BL_RE.test(l))); }
+$('#eText').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target, pos = t.selectionStart, a = t.value.lastIndexOf('\n', pos - 1) + 1;
+  const m = t.value.slice(a, pos).match(BL_PRE); if (!m) return;
+  e.preventDefault();
+  const le = t.value.indexOf('\n', pos), line = t.value.slice(a, le < 0 ? t.value.length : le);
+  if (pos === t.selectionEnd && line === m[0]) insertText(t, '', a, a + m[0].length);
+  else insertText(t, '\n' + m[1] + '- ');
+});
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { const t = document.activeElement, d = $('#dlgEdit'); if (d.open && t?.tagName === 'TEXTAREA' && d.contains(t)) keepCaret(t, d); });
+$('#eTags').oninput = syncEditBtns; $('#eUrl').oninput = syncEditBtns; $('#eTitle').oninput = syncEditBtns; $('#eText').oninput = () => { fit($('#eText')); syncEditBtns(); syncBul(); };
 $('#fEdit').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229 || e.shiftKey || e.altKey) return;
   const t = e.target, mod = e.ctrlKey || e.metaKey;
-  if (t.tagName === 'TEXTAREA' && (t.closest('#eList') || matchMedia('(pointer: coarse)').matches) && !mod) return;
+  if (t.tagName === 'TEXTAREA' && !mod) return;
   if (t.tagName !== 'TEXTAREA' && t.tagName !== 'INPUT') return;
   e.preventDefault(); e.stopPropagation(); $('#dlgEdit').close('save');
 }, true);
@@ -736,10 +811,22 @@ $('#eDel').onclick = () => {
   editing = null; $('#dlgEdit').close(); removeWithUndo(id);
 };
 $('#eOpen').addEventListener('click', () => { const it = editing && items.find((x) => x.id === editing.id); const v = it && view(it); if (v && !it.readAt && !it.trashed && $('#eUrl').value.trim() === v.url) upsert({ ...it, readAt: Date.now() }, { title: v.title, text: v.text, url: v.url, tags: v.tags, kind: v.kind }); });
+/* 保存ボタン以外（外側クリック・×・Esc・戻る）で閉じても内容を保存する */
+let downOnBackdrop = false;
+$('#dlgEdit').addEventListener('pointerdown', (e) => { downOnBackdrop = e.target === e.currentTarget; });
+$('#dlgEdit').addEventListener('click', (e) => {
+  if (e.target !== e.currentTarget || !downOnBackdrop) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) e.currentTarget.close('save');
+});
 $('#dlgEdit').addEventListener('close', async () => {
-  if ($('#dlgEdit').returnValue !== 'save' || !editing) { editing = null; return; }
+  if (!editing) return;
   const it = items.find((x) => x.id === editing.id);
   const vals = editVals();
+  const v0 = view(it);
+  const same = v0 && ['title', 'url', 'text', 'kind'].every((k) => (v0[k] || '').replace(/\s+$/, '') === (vals[k] || '')) && (v0.tags || []).join(' ') === vals.tags.join(' ')
+    && !!it.secret === editing.secret && !!it.pinned === editing.pinned && !!it.archived === editing.archived && (it.color || '') === editing.color;
+  if (same) { editing = null; $('#dlgEdit').returnValue = ''; return; }
   if (isEmpty(vals)) { editing = null; $('#dlgEdit').returnValue = ''; removeWithUndo(it.id, '空のカードを削除しました'); return; }
   await upsert({ ...it, secret: editing.secret, pinned: editing.pinned, archived: editing.archived, color: editing.color }, vals);
   editing = null; $('#dlgEdit').returnValue = '';
