@@ -74,9 +74,9 @@
 
 - 入力欄（Enter で保存、Shift+Enter で改行。日本語変換確定の Enter は無視）
 - 右下のフローティングボタン（新規）
-- Android: PWA をインストールすると共有メニューに Atode が出る（`share_target`）
+- Android: APK 版（`android/`、TWA）をインストールすると共有メニューに Atode が出る。PWA も `share_target` を持つが、Chrome が WebAPK でなくショートカットとして追加すると表示されない
 - PC: Chrome拡張 / ブックマークレット（設定画面に表示）
-- iPhone: ショートカットで `atode-inbox.txt` に追記（PWA は共有先になれないため）
+- iPhone・iPad: PWA は共有先になれない（WebKit 未対応）。ショートカットで `atode-inbox.txt` に追記するか、`https://atode.pikoponpoko.workers.dev/?url=<共有されたURL>` を Safari で開く（Safari 側で一度 Dropbox 接続が必要）
 - 画面へのドロップ、入力欄の外での貼り付け（Ctrl+V）
 - Google Keep の Takeout ZIP 読み込み（パスワードらしきメモは自動で鍵付き）
 
