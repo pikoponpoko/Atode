@@ -1,0 +1,5 @@
+# bubblewrap が生成する Android プロジェクトとビルド成果物（twa-manifest.json から毎回作り直す）
+*
+!.gitignore
+!twa-manifest.json
+!README.md
