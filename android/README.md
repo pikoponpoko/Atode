@@ -1,25 +1,46 @@
 # Android版（TWA）
 
-本番の PWA（https://atode.pikoponpoko.workers.dev/）を Trusted Web Activity で包んだ APK。
-`shareTarget` により、Android の共有メニューに Atode が表示される。中身は Web 版そのものなので、Web 版を更新すれば APK の再ビルドは不要。
+本番の PWA（https://atode.pikoponpoko.workers.dev/）を Trusted Web Activity で包んだ APK です。
+`shareTarget` により、Android の共有メニューに Atode が表示されます。中身は Web 版そのものなので、Web 版を更新しても APK の再ビルドは不要です。
 
-## ビルド（Windows PC）
+## 署名鍵
 
-[Bubblewrap](https://github.com/GoogleChromeLabs/bubblewrap) を使う。初回は JDK と Android SDK を `~/.bubblewrap` に自動インストールする。
+- Dropbox の `/Atode Android 署名鍵/` に保管しています（Base64 化したキーストアと、パスワードを記載した README.txt）。リポジトリには入れません
+- エイリアスは `atode`、SHA-256 は `41:5B:FB:32:…:2E:A7:DF`（全体は `/.well-known/assetlinks.json` を参照）
+- 鍵を失うと、以後のアップデートを上書きインストールできなくなります
 
-```powershell
-mkdir $HOME\atode-android; cd $HOME\atode-android
-copy <リポジトリ>\android\twa-manifest.json .
-npx @bubblewrap/cli update --skipVersionUpgrade
-npx @bubblewrap/cli build
+## ビルド（クラウド環境「Atode」）
+
+dl.google.com への通信が許可された環境で実行します。
+
+```bash
+# Android SDK
+mkdir -p ~/android-sdk/cmdline-tools && cd ~/android-sdk/cmdline-tools
+curl -sO https://dl.google.com/android/repository/commandlinetools-linux-9862592_latest.zip
+unzip -q commandlinetools-linux-*.zip && mv cmdline-tools latest
+yes | latest/bin/sdkmanager --licenses
+latest/bin/sdkmanager "platforms;android-36" "build-tools;35.0.0"
+
+# プロジェクト生成（@bubblewrap/core）
+mkdir ~/bw && cd ~/bw && npm i @bubblewrap/core
+node -e '
+const {TwaGenerator,TwaManifest,ConsoleLog}=require("@bubblewrap/core");
+const m=new TwaManifest(require(process.argv[1]));
+new TwaGenerator().createTwaProject(process.argv[2],m,new ConsoleLog("gen"));
+' <リポジトリ>/android/twa-manifest.json ~/twa
+
+# ビルドと署名
+cd ~/twa && echo "sdk.dir=$HOME/android-sdk" > local.properties
+./gradlew assembleRelease --max-workers=1
+BT=~/android-sdk/build-tools/35.0.0
+$BT/zipalign -f -p 4 app/build/outputs/apk/release/app-release-unsigned.apk aligned.apk
+$BT/apksigner sign --ks atode-android.keystore --ks-key-alias atode \
+  --ks-pass pass:<パスワード> --key-pass pass:<パスワード> --out Atode-<version>.apk aligned.apk
 ```
 
-- 署名鍵は `$HOME\atode-android.keystore`（エイリアス `atode`）。リポジトリには入れない。鍵を失うと上書きインストールできなくなる
-- 再ビルド時は `appVersionCode` を 1 つ上げる（同じ鍵・同じ `packageId` なら旧版に上書きされ、旧版の手動アンインストールは不要）
-- 成果物 `app-release-signed.apk` を GitHub Releases の `android-v<appVersionName>` に添付する
+- Maven Central が 429 を返すことがあるので、失敗したら少し待って `./gradlew` を再実行します
+- 再ビルド時は `appVersionCode` を 1 つ上げます。同じ鍵と同じ `packageId` なら旧版に上書きインストールされ、旧版を手動でアンインストールする必要はありません
 
-## URL バーを出さない設定
+## URL バーを表示しない設定
 
-署名鍵の SHA-256 フィンガープリントを `/.well-known/assetlinks.json` に書き、本番に公開する。
-フィンガープリントは `npx @bubblewrap/cli fingerprint list` または `keytool -list -v -keystore $HOME\atode-android.keystore` で確認できる。
-一致しないと、アプリ上部に URL バーが表示される。
+署名鍵の SHA-256 フィンガープリントを `/.well-known/assetlinks.json` に記載し、本番に公開しています。一致しないと、アプリ上部に URL バーが表示されます。

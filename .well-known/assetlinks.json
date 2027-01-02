@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.workers.pikoponpoko.atode",
+      "sha256_cert_fingerprints": [
+        "41:5B:FB:32:B1:A3:0D:72:53:8C:7C:5D:94:3C:A0:20:38:F1:BB:9C:D5:B6:E2:E5:78:76:B9:A7:C0:2E:A7:DF"
+      ]
+    }
+  }
+]

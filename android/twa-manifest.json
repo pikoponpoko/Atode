@@ -17,7 +17,10 @@
   "iconUrl": "https://atode.pikoponpoko.workers.dev/icon-512.png",
   "maskableIconUrl": "https://atode.pikoponpoko.workers.dev/icon-maskable-512.png",
   "splashScreenFadeOutDuration": 300,
-  "signingKey": { "path": "../atode-android.keystore", "alias": "atode" },
+  "signingKey": {
+    "path": "../atode-android.keystore",
+    "alias": "atode"
+  },
   "appVersionName": "1.0.0",
   "appVersionCode": 1,
   "shortcuts": [],
@@ -25,19 +28,30 @@
   "webManifestUrl": "https://atode.pikoponpoko.workers.dev/manifest.webmanifest",
   "fallbackType": "customtabs",
   "features": {},
-  "alphaDependencies": { "enabled": false },
+  "alphaDependencies": {
+    "enabled": false
+  },
   "enableSiteSettingsShortcut": false,
   "isChromeOSOnly": false,
   "isMetaQuest": false,
   "fullScopeUrl": "https://atode.pikoponpoko.workers.dev/",
-  "minSdkVersion": 21,
-  "fingerprints": [],
+  "minSdkVersion": 24,
+  "fingerprints": [
+    {
+      "name": "atode",
+      "value": "41:5B:FB:32:B1:A3:0D:72:53:8C:7C:5D:94:3C:A0:20:38:F1:BB:9C:D5:B6:E2:E5:78:76:B9:A7:C0:2E:A7:DF"
+    }
+  ],
   "additionalTrustedOrigins": [],
   "retainedBundles": [],
   "shareTarget": {
     "action": "/",
     "method": "GET",
     "enctype": "application/x-www-form-urlencoded",
-    "params": { "title": "title", "text": "text", "url": "url" }
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url"
+    }
   }
 }
